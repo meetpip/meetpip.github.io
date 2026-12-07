@@ -10,7 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.9.1";
+window.PIP_VERSION = "2.9.2";
+// Inside the No Limits Training Diary (?from=diary) Pip is text only for now: every voice control is hidden.
+window.PIP_NO_VOICE = /[?&]from=diary\b/.test(location.search);
+if (window.PIP_NO_VOICE) document.documentElement.classList.add("novoice");
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
@@ -73,6 +76,7 @@ body.text #stage{width:min(68vw,36vh,320px);flex:none}
 body.text #hint{min-height:22px;font-size:15px;margin-top:2px}
 body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:none;mask-image:none}
 body.text #bar{display:none}
+.novoice #bar,.novoice #voice,.novoice #capBtn,.novoice #muteBtn,.novoice .voice-only{display:none!important}
 body.text.workout-view #hint,body.text.workout-view #intro{display:none}
 body.text.workout-view #app{justify-content:flex-start;align-items:stretch;padding:calc(64px + env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom))}
 body.text.workout-view #stage{display:block;width:min(26vw,110px);height:auto;flex:none;align-self:center;margin:0 auto 8px;animation:pip-present .9s cubic-bezier(.22,.68,.1,1)}
@@ -217,8 +221,8 @@ body.night #starter button{background:rgba(255,255,255,.12);color:var(--ink);bor
 <div id="sheet"><div id="panel">
   <div id="panelContent">
     <h3 data-t="colour">Colour</h3><div class="sw" id="swatches"></div>
-    <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
-    <p class="muted" style="line-height:1.45;margin:8px 0 0">Choose the voice Pip will use when you start a voice chat with the microphone.</p>
+    <div class="voice-only"><h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
+    <p class="muted" style="line-height:1.45;margin:8px 0 0">Choose the voice Pip will use when you start a voice chat with the microphone.</p></div>
     <h3>No Limits 24/7</h3><div id="gymBox"></div>
     <h3 data-t="memory">What Pip remembers</h3>
     <p id="memoryNote" class="muted">Saved on this device in this browser. Edit or remove a fact below, or clear everything.</p>
@@ -739,7 +743,7 @@ function level(an) { if (!an) return 0; const a = new Uint8Array(an.fftSize); an
 function bumpIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => stop(), 90000); }
 
 async function start() {
-  if (pc) return;
+  if (pc || window.PIP_NO_VOICE) return;
   lastInteract = performance.now();
   setState("connecting");
   try {
@@ -848,7 +852,7 @@ function updateReturnWorkoutButton() {
   document.body.classList.add("has-workout");
 }
 updateReturnWorkoutButton();
-$("msg").placeholder = t("type");
+$("msg").placeholder = window.PIP_NO_VOICE ? "Message Pip" : t("type");
 function workoutValue(value, unit) {
   if (value == null || String(value).trim() === "") return "—";
   const text = String(value).trim();
