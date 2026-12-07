@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.9";
+window.PIP_VERSION = "2.9.1";
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
@@ -415,6 +415,7 @@ let capPip = null;
 function caption(text, who) {
   if (VOICE_ON && !settings.caps) return;
   const box = $("caps");
+  const follow = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
   if (who === "pip") {
     if (!capPip) { capPip = document.createElement("div"); capPip.className = "cap pip"; capPip.dir = "auto"; box.appendChild(capPip); }
     capPip.textContent += text;
@@ -422,7 +423,7 @@ function caption(text, who) {
     const d = document.createElement("div"); d.className = "cap me"; d.dir = "auto"; d.textContent = text; box.appendChild(d);
   }
   while (box.children.length > (VOICE_ON ? 3 : 8)) box.firstChild.remove();
-  requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+  if (follow) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 function endPipCaption() { const c = capPip; capPip = null; if (c && VOICE_ON) setTimeout(() => c.remove(), 9000); }
 
