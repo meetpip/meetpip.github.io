@@ -8,6 +8,34 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Pip">
+<script>
+// Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
+window.PIP_VERSION = "2.0";
+(function () {
+  var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
+  function reload() { if (reloading || busy()) return; reloading = true; location.reload(); }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (r) { reg = r; }).catch(function () {});
+    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadController) reload(); });
+  }
+  function check() {
+    try { if (reg) reg.update(); } catch (e) {}
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
+      if (!v.version || v.version === window.PIP_VERSION) return;
+      var k = "pip.tried." + v.version;
+      try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {}
+      reload();
+    }).catch(function () {});
+  }
+  window.pipCheckUpdate = check;
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) check(); });
+  window.addEventListener("focus", check);
+  setInterval(check, 5 * 60000);
+  check();
+})();
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -130,14 +158,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3>No Limits 24/7</h3><div id="gymBox"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.9</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted" id="verLbl">Pip</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.9";
+const VERSION = window.PIP_VERSION;
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -359,6 +387,8 @@ function renderSheet() {
     li.append(s, x); ul.appendChild(li);
   });
 }
+$("verLbl").textContent = "Pip " + VERSION + " · tap to update";
+$("verLbl").onclick = () => { $("verLbl").textContent = "Checking…"; try { sessionStorage.clear(); } catch {} window.pipCheckUpdate(); setTimeout(() => { $("verLbl").textContent = "Pip " + VERSION + " · up to date"; }, 2500); };
 $("gear").onclick = () => { renderSheet(); $("sheet").classList.add("open"); };
 $("closeSheet").onclick = () => $("sheet").classList.remove("open");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.remove("open"); };
@@ -685,28 +715,8 @@ if (window.visualViewport) {
   visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
 }
 
-// ---------- updates: new releases load by themselves, including the Home Screen app ----------
-let swReg = null;
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => swReg = r).catch(() => {});
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && !busy && !pc) { reloaded = true; location.reload(); } });
-}
-async function checkUpdate() {
-  try {
-    if (swReg) swReg.update();
-    const v = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
-    if (v.version && v.version !== VERSION && !busy && !pc) {
-      let tried = null; try { tried = sessionStorage.getItem("pip.tried"); } catch {}
-      if (tried === v.version) return;            // reload at most once per new version
-      try { sessionStorage.setItem("pip.tried", v.version); } catch {}
-      location.reload();
-    }
-  } catch {}
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
-setInterval(checkUpdate, 10 * 60000);
-checkUpdate();
+// ---------- updates: handled by the small script in <head>; it only needs to know when Pip is busy ----------
+window.pipBusy = () => busy || !!pc;
 </script>
 </body>
 </html>
