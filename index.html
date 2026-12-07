@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.1";
+window.PIP_VERSION = "2.2";
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
@@ -602,7 +602,7 @@ function instructions() {
     "Personality: warm, playful, curious and kind, with a light sense of humour. Never sarcastic or mean.",
     "Speak naturally and briefly: usually one to three short sentences, like a friend chatting. Go longer only if asked.",
     "Always reply in the language the user is speaking. If they switch language, switch with them.",
-    "Use set_mood to show feelings at fitting moments (happy when greeted or thanked, excited for good news, sad for bad news, surprised, love when they're kind to you). Don't mention that you are calling it.",
+    "Never write tool or function names in your replies. Use set_mood to show feelings at fitting moments (happy when greeted or thanked, excited for good news, sad for bad news, surprised, love when they're kind to you). Don't mention that you are calling it.",
     "Use get_weather, get_time and set_timer when they help. Use remember when the user asks you to remember something or tells you a lasting fact about themselves; use forget when asked.",
     "If you don't know something current, say so honestly rather than guessing.",
     "User's device language: " + (navigator.language || "en") + ". Time zone: " + Intl.DateTimeFormat().resolvedOptions().timeZone + ". Local time now: " + new Date().toLocaleString() + ".",
@@ -719,6 +719,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && pc)
 let history = [], busy = false;
 $("msg").placeholder = t("type");
 async function typeOut(text) {
+  // the model sometimes writes a tool call as text ("set_mood: happy"); act on it and hide it
+  text = String(text).replace(/\bset_mood\s*[:(]\s*"?(happy|excited|sad|surprised|sleepy|love)"?\)?\s*/gi, (m, md) => { setMood(md.toLowerCase()); return ""; })
+    .replace(/\b(get_time|get_weather|remember|forget|set_timer|gym_\w+|diary_\w+|weather_warnings|open_app)\s*[:(][^.!?\n]*\)?\s*/g, "").trim();
   endPipCaption(); setState("speaking");
   const words = text.split(/(\s+)/);
   for (const w of words) { caption(w, "pip"); lastInteract = performance.now(); await new Promise(r => setTimeout(r, Math.min(90, 18 + w.length * 9))); }
