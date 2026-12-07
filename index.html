@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Pip</title>
+<meta name="theme-color" content="#E8F6F0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pip">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--body:#5DCAA5;--belly:#E1F5EE;--feet:#1D9E75;--inner:#F4C0D1;--bg:#E8F6F0;--ink:#1f2a27;--soft:rgba(31,42,39,.55)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded","Nunito",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;transition:background .8s}
+body.night{--bg:#1d2433;--ink:#eef2f7;--soft:rgba(238,242,247,.6)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+#stage{width:min(88vw,62vh,460px);aspect-ratio:300/280;touch-action:manipulation;cursor:pointer;user-select:none}
+#stage svg{width:100%;height:100%;overflow:visible}
+#hint{min-height:28px;margin-top:6px;font-size:17px;color:var(--soft);text-align:center;transition:opacity .3s}
+#caps{position:absolute;left:16px;right:16px;bottom:calc(110px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.cap{max-width:560px;font-size:19px;line-height:1.4;text-align:center;padding:10px 16px;border-radius:20px;background:rgba(255,255,255,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:pop .25s ease-out}
+body.night .cap{background:rgba(255,255,255,.1)}
+.cap.me{font-size:15px;color:var(--soft);background:transparent;backdrop-filter:none;padding:2px 12px}
+@keyframes pop{from{transform:translateY(8px);opacity:0}}
+#bar{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:18px;align-items:center}
+.btn{width:64px;height:64px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(255,255,255,.8);color:var(--ink);box-shadow:0 4px 18px rgba(0,0,0,.08);transition:transform .15s,background .3s}
+body.night .btn{background:rgba(255,255,255,.12)}
+.btn:active{transform:scale(.92)}
+.btn svg{width:28px;height:28px}
+#talk{width:78px;height:78px;background:var(--body);color:#fff}
+#talk.live{background:#E24B4A}
+.small{width:52px;height:52px}
+#chat{position:absolute;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;max-width:600px;margin:0 auto}
+#msg{flex:1;min-width:0;height:56px;border:0;border-radius:28px;padding:0 22px;font:inherit;font-size:17px;color:#1f2a27;background:rgba(255,255,255,.92);box-shadow:0 4px 18px rgba(0,0,0,.08);outline:none}
+#msg:focus{box-shadow:0 0 0 3px var(--body)}
+#send{width:56px;height:56px;flex:none;background:var(--body);color:#fff}
+#voice{width:56px;height:56px;flex:none}
+#voice.live{background:#E24B4A;color:#fff}
+#send:disabled{opacity:.5}
+body.text #app{justify-content:flex-start;padding-top:calc(64px + env(safe-area-inset-top))}
+body.text #stage{width:min(68vw,36vh,320px);flex:none}
+body.text #hint{min-height:22px;font-size:15px;margin-top:2px}
+body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-end;overflow:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
+body.text #bar{display:none}
+.cap.pip{pointer-events:auto;user-select:text;-webkit-user-select:text}
+#gear{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px}
+#timer{position:absolute;top:calc(22px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:22px;font-variant-numeric:tabular-nums;padding:6px 16px;border-radius:20px;background:rgba(255,255,255,.75);display:none}
+body.night #timer{background:rgba(255,255,255,.12)}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheet.open{display:flex}
+#panel{width:100%;max-width:520px;max-height:85vh;overflow:auto;background:#fff;color:#1f2a27;border-radius:24px 24px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#panel h3{margin:18px 0 10px;font-size:15px;font-weight:600;color:#5f6b67}
+#panel h3:first-child{margin-top:0}
+.sw{display:flex;gap:12px;flex-wrap:wrap}
+.sw button{width:46px;height:46px;border-radius:50%;border:3px solid transparent}
+.sw button.on{border-color:#1f2a27}
+.vo{display:flex;gap:8px;flex-wrap:wrap}
+.vo button,.row button{border:1px solid #d6dcda;background:#fff;border-radius:22px;padding:10px 16px;font:inherit;font-size:15px;color:#1f2a27}
+.vo button.on{background:#1f2a27;color:#fff;border-color:#1f2a27}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+#mem{list-style:none;padding:0;margin:0}
+#mem li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f0;font-size:15px}
+#mem li button{border:0;background:#f3f5f4;border-radius:50%;width:32px;height:32px;flex:none}
+.muted{color:#8a9591;font-size:14px}
+.gymf{display:flex;flex-direction:column;gap:8px}
+.gymf input{height:46px;border:1px solid #d6dcda;border-radius:12px;padding:0 14px;font:inherit;font-size:16px}
+.gymf .go{background:#1f2a27;color:#fff;border:0;border-radius:22px;height:46px;font:inherit;font-size:16px}
+.gymf .err{color:#A32D2D;font-size:14px;min-height:18px}
+.link{background:none;border:0;padding:0;color:#185FA5;font:inherit;font-size:14px;text-align:left}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="timer"></div>
+  <button id="gear" class="btn small" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+
+  <div id="stage" role="button" aria-label="Pip. Tap to talk.">
+    <svg viewBox="0 0 300 280" aria-hidden="true">
+      <ellipse id="shadow" cx="150" cy="262" rx="72" ry="9" fill="#000" opacity=".1"/>
+      <g id="fx"></g>
+      <g id="pip">
+        <g id="earL"><ellipse cx="96" cy="72" rx="19" ry="38" fill="var(--body)" transform="rotate(-24 96 72)"/><ellipse cx="96" cy="77" rx="8.5" ry="23" fill="var(--inner)" transform="rotate(-24 96 77)"/></g>
+        <g id="earR"><ellipse cx="204" cy="72" rx="19" ry="38" fill="var(--body)" transform="rotate(24 204 72)"/><ellipse cx="204" cy="77" rx="8.5" ry="23" fill="var(--inner)" transform="rotate(24 204 77)"/></g>
+        <g id="armL"><ellipse cx="66" cy="182" rx="14" ry="22" fill="var(--body)" transform="rotate(25 66 182)"/></g>
+        <g id="armR"><ellipse cx="234" cy="182" rx="14" ry="22" fill="var(--body)" transform="rotate(-25 234 182)"/></g>
+        <ellipse cx="150" cy="158" rx="94" ry="88" fill="var(--body)"/>
+        <path d="M140 74 q4 -18 14 -20 M150 72 q8 -14 20 -12 M131 77 q-2 -14 6 -22" stroke="var(--body)" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <ellipse cx="150" cy="190" rx="58" ry="48" fill="var(--belly)"/>
+        <g id="eyesOpen">
+          <g id="eyeL"><ellipse id="eL" cx="116" cy="134" rx="18" ry="21" fill="#23201f"/><circle id="gL" cx="122" cy="126" r="6.5" fill="#fff"/><circle id="gL2" cx="111" cy="142" r="2.6" fill="#fff" opacity=".8"/></g>
+          <g id="eyeR"><ellipse id="eR" cx="184" cy="134" rx="18" ry="21" fill="#23201f"/><circle id="gR" cx="190" cy="126" r="6.5" fill="#fff"/><circle id="gR2" cx="179" cy="142" r="2.6" fill="#fff" opacity=".8"/></g>
+        </g>
+        <g id="eyesHappy" opacity="0" stroke="#23201f" stroke-width="6" fill="none" stroke-linecap="round"><path d="M100 138 Q116 120 132 138"/><path d="M168 138 Q184 120 200 138"/></g>
+        <g id="eyesClosed" opacity="0" stroke="#23201f" stroke-width="5" fill="none" stroke-linecap="round"><path d="M101 136 Q116 146 131 136"/><path d="M169 136 Q184 146 199 136"/></g>
+        <g id="eyesHeart" opacity="0" fill="#D4537E"><path d="M116 150 l-16 -16 a9 9 0 0 1 16 -10 a9 9 0 0 1 16 10z"/><path d="M184 150 l-16 -16 a9 9 0 0 1 16 -10 a9 9 0 0 1 16 10z"/></g>
+        <path id="browL" d="M100 106 Q116 100 130 104" stroke="#23201f" stroke-width="4" fill="none" stroke-linecap="round" opacity="0"/>
+        <path id="browR" d="M170 104 Q184 100 200 106" stroke="#23201f" stroke-width="4" fill="none" stroke-linecap="round" opacity="0"/>
+        <ellipse id="chL" cx="94" cy="166" rx="13" ry="8" fill="#ED93B1" opacity=".65"/>
+        <ellipse id="chR" cx="206" cy="166" rx="13" ry="8" fill="#ED93B1" opacity=".65"/>
+        <path id="mouth" d="" fill="#4B1528" stroke="#4B1528" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+        <ellipse id="tear" cx="104" cy="160" rx="4" ry="6" fill="#85B7EB" opacity="0"/>
+        <ellipse cx="114" cy="243" rx="22" ry="12" fill="var(--feet)"/>
+        <ellipse cx="186" cy="243" rx="22" ry="12" fill="var(--feet)"/>
+      </g>
+      <g id="zzz" fill="var(--soft)" font-size="22" font-weight="700" opacity="0"><text x="222" y="62">z</text><text x="240" y="40" font-size="28">z</text><text x="262" y="16" font-size="34">z</text></g>
+      <g id="dots" fill="var(--soft)" opacity="0"><circle cx="236" cy="58" r="5"/><circle cx="252" cy="42" r="7"/><circle cx="272" cy="24" r="9"/></g>
+    </svg>
+  </div>
+  <div id="hint"></div>
+  <div id="caps" aria-live="polite"></div>
+  <div id="bar">
+    <button id="capBtn" class="btn small" aria-label="Captions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg></button>
+    <button id="talk" class="btn" aria-label="Talk"><svg id="icMic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg id="icStop" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
+    <button id="muteBtn" class="btn small" aria-label="Mute microphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path id="muteWave" d="M4 4l16 16" stroke-width="2.4" opacity="0"/></svg></button>
+  </div>
+  <form id="chat" autocomplete="off">
+    <button id="voice" class="btn" type="button" aria-label="Voice chat"><svg id="vMic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg id="vStop" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
+    <input id="msg" type="text" enterkeyhint="send" aria-label="Message Pip" maxlength="1000">
+    <button id="send" class="btn" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </form>
+</div>
+
+<div id="sheet"><div id="panel">
+  <h3 data-t="colour">Colour</h3><div class="sw" id="swatches"></div>
+  <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
+  <h3>No Limits 24/7</h3><div id="gymBox"></div>
+  <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.8</span><button id="closeSheet" data-t="done">Done</button></div>
+</div></div>
+
+<audio id="out" autoplay playsinline></audio>
+
+<script>
+const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
+const VERSION = "1.8";
+const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
+const VOICE_ON = false; // voice mode built but switched off for now
+if (!VOICE_ON) document.body.classList.add("text");
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem("pip." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("pip." + k, JSON.stringify(v)); } catch {} } };
+
+const T = {
+  en:{type:"Message Pip",hello:"Hi! I'm Pip. What's on your mind?",tap:"Tap Pip to talk",connecting:"Waking up…",listening:"Listening",thinking:"Thinking…",nomic:"Pip needs the microphone to hear you",nokey:"Pip isn't switched on yet (AI key missing)",busy:"Pip is resting. Try again tomorrow.",err:"Couldn't connect. Tap to try again.",colour:"Colour",voice:"Voice",memory:"What Pip remembers",done:"Done",empty:"Nothing yet. Say \"remember that…\""},
+  es:{type:"Escribe a Pip",hello:"¡Hola! Soy Pip. ¿Qué tal?",tap:"Toca a Pip para hablar",connecting:"Despertando…",listening:"Escuchando",thinking:"Pensando…",nomic:"Pip necesita el micrófono",err:"No se pudo conectar. Toca para reintentar."},
+  fr:{type:"Écris à Pip",hello:"Salut ! Je suis Pip. Quoi de neuf ?",tap:"Touche Pip pour parler",connecting:"Réveil…",listening:"J'écoute",thinking:"Je réfléchis…",nomic:"Pip a besoin du micro",err:"Connexion impossible. Touche pour réessayer."},
+  de:{type:"Schreib Pip",hello:"Hallo! Ich bin Pip. Was gibt's?",tap:"Tippe auf Pip zum Sprechen",connecting:"Wacht auf…",listening:"Hört zu",thinking:"Denkt nach…",nomic:"Pip braucht das Mikrofon",err:"Keine Verbindung. Tippe für neuen Versuch."},
+  pt:{type:"Escreva para o Pip",hello:"Oi! Eu sou o Pip. Tudo bem?",tap:"Toque no Pip para falar",connecting:"Acordando…",listening:"Ouvindo",thinking:"Pensando…",nomic:"O Pip precisa do microfone",err:"Não conectou. Toque para tentar de novo."},
+  it:{type:"Scrivi a Pip",hello:"Ciao! Sono Pip. Come va?",tap:"Tocca Pip per parlare",connecting:"Si sveglia…",listening:"Ascolto",thinking:"Penso…",nomic:"Pip ha bisogno del microfono",err:"Connessione fallita. Tocca per riprovare."},
+  zh:{type:"给 Pip 发消息",hello:"你好！我是 Pip。想聊点什么？",tap:"点一下 Pip 开始说话",connecting:"正在醒来…",listening:"在听",thinking:"在想…",nomic:"Pip 需要使用麦克风",err:"连接失败，点一下重试"},
+  ja:{type:"Pipにメッセージ",hello:"こんにちは！Pipだよ。何話そう？",tap:"Pipをタップして話そう",connecting:"起きています…",listening:"聞いています",thinking:"考え中…",nomic:"マイクを許可してください",err:"接続できません。タップして再試行"},
+  ko:{type:"Pip에게 메시지",hello:"안녕! 나는 Pip이야. 무슨 얘기할까?",tap:"Pip을 눌러 말해 보세요",connecting:"깨어나는 중…",listening:"듣는 중",thinking:"생각 중…",nomic:"마이크가 필요해요",err:"연결 실패. 다시 눌러 주세요"},
+  hi:{type:"Pip को संदेश",hello:"नमस्ते! मैं Pip हूँ। क्या चल रहा है?",tap:"बात करने के लिए Pip को छुएँ",connecting:"जाग रहा है…",listening:"सुन रहा है",thinking:"सोच रहा है…",nomic:"Pip को माइक्रोफ़ोन चाहिए",err:"कनेक्ट नहीं हुआ। फिर से छुएँ"},
+  ar:{type:"راسل Pip",hello:"مرحبًا! أنا Pip. بماذا تفكر؟",tap:"المس Pip للتحدث",connecting:"يستيقظ…",listening:"يستمع",thinking:"يفكر…",nomic:"يحتاج Pip إلى الميكروفون",err:"تعذر الاتصال. المس للمحاولة مجددًا"},
+  id:{type:"Kirim pesan ke Pip",hello:"Hai! Aku Pip. Lagi mikirin apa?",tap:"Ketuk Pip untuk bicara",connecting:"Bangun…",listening:"Mendengarkan",thinking:"Berpikir…",nomic:"Pip butuh mikrofon",err:"Gagal terhubung. Ketuk lagi."},
+};
+const lang = (navigator.language || "en").slice(0, 2);
+const t = k => (T[lang] && T[lang][k]) || T.en[k];
+if (lang === "ar") document.documentElement.dir = "rtl";
+document.documentElement.lang = lang;
+document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+
+const PALETTES = {
+  mint:  { body:"#5DCAA5", belly:"#E1F5EE", feet:"#1D9E75", inner:"#F4C0D1", bg:"#E8F6F0" },
+  peach: { body:"#F0997B", belly:"#FAECE7", feet:"#D85A30", inner:"#FBEAF0", bg:"#FCF0EA" },
+  lilac: { body:"#AFA9EC", belly:"#EEEDFE", feet:"#7F77DD", inner:"#F4C0D1", bg:"#F1F0FD" },
+  sky:   { body:"#85B7EB", belly:"#E6F1FB", feet:"#378ADD", inner:"#F4C0D1", bg:"#EAF3FC" },
+  sun:   { body:"#F5C55A", belly:"#FDF3D8", feet:"#D9962A", inner:"#F4C0D1", bg:"#FBF5E4" },
+  rose:  { body:"#ED93B1", belly:"#FBEAF0", feet:"#D4537E", inner:"#FFFFFF", bg:"#FCEFF4" },
+};
+const VOICES = ["marin","cedar","coral","sage","verse","shimmer","ash","ballad"];
+let settings = { colour: store.get("colour", "mint"), voice: store.get("voice", "marin"), caps: store.get("caps", true) };
+let memory = store.get("mem", []);
+
+function applyColour() {
+  const p = PALETTES[settings.colour] || PALETTES.mint, r = document.documentElement.style;
+  r.setProperty("--body", p.body); r.setProperty("--belly", p.belly); r.setProperty("--feet", p.feet); r.setProperty("--inner", p.inner);
+  r.setProperty("--bg", p.bg);
+  document.querySelector('meta[name=theme-color]').content = isNight() ? "#1d2433" : p.bg;
+}
+const isNight = () => { const h = new Date().getHours(); return h >= 21 || h < 6; };
+function applyNight() { document.body.classList.toggle("night", isNight()); applyColour(); }
+applyNight(); setInterval(applyNight, 60000);
+
+// ---------- creature animation ----------
+let state = "idle";            // idle | connecting | listening | user | thinking | speaking
+let mood = null, moodUntil = 0;
+let micLevel = 0, outLevel = 0, poke = 0, lastInteract = performance.now();
+let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 };
+let blinkAt = performance.now() + 2500, blinking = 0;
+const el = n => $(n);
+const svg = document.querySelector("#stage svg");
+
+function setMood(m, ms = 4000) { mood = m; moodUntil = performance.now() + ms; if (m === "excited" || m === "love") burst(m === "love" ? "heart" : "spark"); }
+
+function burst(kind) {
+  const g = $("fx");
+  for (let i = 0; i < 7; i++) {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const x = 150 + (Math.random() - .5) * 180, y = 80 + Math.random() * 60;
+    n.setAttribute("d", kind === "heart" ? "M0 6 l-7 -7 a4 4 0 0 1 7 -4 a4 4 0 0 1 7 4z" : "M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2z");
+    n.setAttribute("fill", kind === "heart" ? "#D4537E" : "#EF9F27");
+    n.style.transition = "transform 1.4s ease-out, opacity 1.4s";
+    n.setAttribute("transform", `translate(${x} ${y}) scale(.4)`);
+    g.appendChild(n);
+    requestAnimationFrame(() => requestAnimationFrame(() => { n.style.transform = `translate(${x + (Math.random() - .5) * 60}px, ${y - 70 - Math.random() * 40}px) scale(1.2)`; n.style.opacity = 0; }));
+    setTimeout(() => n.remove(), 1500);
+  }
+}
+
+function pointer(e) {
+  const r = svg.getBoundingClientRect(), p = e.touches ? e.touches[0] : e;
+  const dx = (p.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (p.clientY - (r.top + r.height * .48)) / (r.height / 2);
+  lookTarget = { x: Math.max(-1, Math.min(1, dx)), y: Math.max(-1, Math.min(1, dy)) };
+  lastInteract = performance.now();
+}
+addEventListener("pointermove", pointer); addEventListener("touchmove", pointer, { passive: true });
+
+const mouthPath = (w, smile, open) => {
+  const y = 172, c = 150;
+  return `M${c - w} ${y} Q${c} ${y + smile} ${c + w} ${y} Q${c} ${y + smile + open} ${c - w} ${y} Z`;
+};
+
+function frame(now) {
+  const tt = now / 1000;
+  if (mood && now > moodUntil) mood = null;
+  const asleep = state === "idle" && (isNight() || now - lastInteract > 120000);
+  if (!mood && state === "idle" && now - lastInteract > 6000) lookTarget = { x: Math.sin(tt * .4) * .5, y: Math.sin(tt * .27) * .3 };
+  look.x += (lookTarget.x - look.x) * .12; look.y += (lookTarget.y - look.y) * .12;
+
+  // body motion
+  let bob = Math.sin(tt * (asleep ? 1 : 1.8)) * (asleep ? 2 : 3.5), sq = 1, tilt = look.x * 4, lift = 0;
+  if (state === "listening" || state === "user") { lift = -6; tilt = -5 + look.x * 3; sq = 1 + micLevel * .08; }
+  if (state === "thinking") tilt = 5;
+  if (state === "connecting") tilt = Math.sin(tt * 9) * 4;
+  if (state === "speaking") { bob += outLevel * -6; sq = 1 + outLevel * .05; }
+  if (mood === "excited") { lift = -Math.abs(Math.sin(tt * 8)) * 18; }
+  if (poke > 0) { sq = 1 - poke * .12; poke = Math.max(0, poke - .06); }
+  const sy = sq, sx = 2 - sq;
+  el("pip").setAttribute("transform", `translate(0 ${bob + lift}) rotate(${tilt} 150 160) translate(150 250) scale(${sx} ${sy}) translate(-150 -250)`);
+  el("shadow").setAttribute("rx", 72 + (bob + lift) * .8); el("shadow").setAttribute("opacity", .1 + (lift / 200));
+
+  // ears
+  let ear = 0;
+  if (state === "listening" || state === "user") ear = -14 - micLevel * 10;
+  else if (state === "speaking") ear = Math.sin(tt * 5) * 4;
+  else if (mood === "sad" || asleep || mood === "sleepy") ear = 22;
+  el("earL").setAttribute("transform", `rotate(${ear} 108 104)`); el("earR").setAttribute("transform", `rotate(${-ear} 192 104)`);
+
+  // arms
+  let arm = Math.sin(tt * 1.8) * 4;
+  if (mood === "excited" || mood === "happy") arm = -40 + Math.sin(tt * 10) * 20;
+  if (state === "speaking") arm = Math.sin(tt * 3) * 10 - outLevel * 20;
+  el("armL").setAttribute("transform", `rotate(${arm} 72 168)`); el("armR").setAttribute("transform", `rotate(${-arm} 228 168)`);
+
+  // eyes
+  if (now > blinkAt) { blinking = 1; blinkAt = now + 2200 + Math.random() * 3500; }
+  const blinkK = blinking > 0 ? Math.abs(Math.cos(blinking * Math.PI)) : 1;
+  if (blinking > 0) { blinking -= .12; if (blinking < 0) blinking = 0; }
+  const eyeSet = asleep || mood === "sleepy" ? "eyesClosed" : mood === "happy" || mood === "excited" ? "eyesHappy" : mood === "love" ? "eyesHeart" : "eyesOpen";
+  ["eyesOpen", "eyesHappy", "eyesClosed", "eyesHeart"].forEach(n => el(n).setAttribute("opacity", n === eyeSet ? 1 : 0));
+  let ery = 21, ex = look.x * 6, ey = look.y * 5;
+  if (state === "listening" || state === "user") ery = 24;
+  if (mood === "surprised") ery = 26;
+  if (state === "thinking") { ex = 5; ey = -8; }
+  ery *= blinkK;
+  [["eL", "gL", "gL2", 116], ["eR", "gR", "gR2", 184]].forEach(([e, g, g2, cx]) => {
+    el(e).setAttribute("ry", Math.max(1.5, ery)); el(e).setAttribute("cx", cx + ex); el(e).setAttribute("cy", 134 + ey);
+    el(g).setAttribute("cx", cx + 6 + ex * 1.2); el(g).setAttribute("cy", 126 + ey * 1.2);
+    el(g2).setAttribute("cx", cx - 5 + ex); el(g2).setAttribute("cy", 142 + ey);
+    el(g).setAttribute("opacity", blinkK < .4 ? 0 : 1); el(g2).setAttribute("opacity", blinkK < .4 ? 0 : .8);
+  });
+  const brow = mood === "sad" ? 1 : mood === "surprised" ? 1 : state === "thinking" ? .6 : 0;
+  el("browL").setAttribute("opacity", brow); el("browR").setAttribute("opacity", brow);
+  el("browL").setAttribute("d", mood === "sad" ? "M100 110 Q114 102 130 100" : "M100 100 Q116 92 130 98");
+  el("browR").setAttribute("d", mood === "sad" ? "M170 100 Q186 102 200 110" : "M170 98 Q184 92 200 100");
+  el("tear").setAttribute("opacity", mood === "sad" ? .9 : 0);
+  el("tear").setAttribute("cy", 160 + ((tt * 30) % 30));
+  const blush = mood === "love" || mood === "happy" ? .95 : .6;
+  el("chL").setAttribute("opacity", blush); el("chR").setAttribute("opacity", blush);
+
+  // mouth
+  let w = 11, smile = 6, open = 0;
+  if (asleep) { w = 6; smile = 2; open = 3 + Math.sin(tt) * 2; }
+  else if (state === "speaking") { const l = outLevel; w = 10 + l * 6; smile = 4; open = 3 + l * 26; }
+  else if (state === "listening" || state === "user") { w = 8; smile = 3; open = 6; }
+  else if (state === "thinking") { w = 6; smile = -1; open = 0; }
+  if (mood === "happy" || mood === "excited" || mood === "love") { w = 16; smile = 10; open = state === "speaking" ? 10 + outLevel * 18 : 14; }
+  if (mood === "sad") { w = 10; smile = -8; open = 0; }
+  if (mood === "surprised") { w = 7; smile = -6; open = 18; }
+  el("mouth").setAttribute("d", mouthPath(w, smile, open));
+
+  el("zzz").setAttribute("opacity", asleep ? .6 + Math.sin(tt * 2) * .3 : 0);
+  el("dots").setAttribute("opacity", state === "thinking" ? .5 + Math.sin(tt * 4) * .3 : 0);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- UI ----------
+function hint(s) { $("hint").textContent = s || ""; }
+function setState(s) {
+  state = s;
+  const live = !!pc || (VOICE_ON && s !== "idle");   // only a real voice call turns the mic button red
+  $("talk").classList.toggle("live", live); $("talk").setAttribute("aria-label", live ? "End" : "Talk");
+  $("icMic").style.display = live ? "none" : ""; $("icStop").style.display = live ? "" : "none";
+  $("muteBtn").style.visibility = live ? "visible" : "hidden";
+  $("voice").classList.toggle("live", live); $("voice").setAttribute("aria-label", live ? "End voice chat" : "Voice chat");
+  $("vMic").style.display = live ? "none" : ""; $("vStop").style.display = live ? "" : "none";
+  hint({ idle: VOICE_ON ? t("tap") : "", connecting: t("connecting"), listening: "", user: t("listening"), thinking: t("thinking"), speaking: "" }[s]);
+}
+setState("idle");
+
+let capPip = null;
+function caption(text, who) {
+  if (VOICE_ON && !settings.caps) return;
+  const box = $("caps");
+  if (who === "pip") {
+    if (!capPip) { capPip = document.createElement("div"); capPip.className = "cap pip"; capPip.dir = "auto"; box.appendChild(capPip); }
+    capPip.textContent += text;
+  } else {
+    const d = document.createElement("div"); d.className = "cap me"; d.dir = "auto"; d.textContent = text; box.appendChild(d);
+  }
+  while (box.children.length > (VOICE_ON ? 3 : 8)) box.firstChild.remove();
+}
+function endPipCaption() { const c = capPip; capPip = null; if (c && VOICE_ON) setTimeout(() => c.remove(), 9000); }
+
+$("capBtn").onclick = () => { settings.caps = !settings.caps; store.set("caps", settings.caps); $("capBtn").style.opacity = settings.caps ? 1 : .45; if (!settings.caps) $("caps").innerHTML = ""; };
+$("capBtn").style.opacity = settings.caps ? 1 : .45;
+
+// ---------- settings sheet ----------
+function renderSheet() {
+  renderGym();
+  const sw = $("swatches"); sw.innerHTML = "";
+  Object.entries(PALETTES).forEach(([k, p]) => {
+    const b = document.createElement("button"); b.style.background = p.body; b.setAttribute("aria-label", k);
+    if (k === settings.colour) b.className = "on";
+    b.onclick = () => { settings.colour = k; store.set("colour", k); applyColour(); renderSheet(); setMood("happy", 1500); };
+    sw.appendChild(b);
+  });
+  const vo = $("voices"); vo.innerHTML = "";
+  VOICES.forEach(v => {
+    const b = document.createElement("button"); b.textContent = v[0].toUpperCase() + v.slice(1);
+    if (v === settings.voice) b.className = "on";
+    b.onclick = () => { settings.voice = v; store.set("voice", v); renderSheet(); };
+    vo.appendChild(b);
+  });
+  const ul = $("mem"); ul.innerHTML = "";
+  if (!memory.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = t("empty"); ul.appendChild(li); }
+  memory.forEach((m, i) => {
+    const li = document.createElement("li"); const s = document.createElement("span"); s.textContent = m; s.dir = "auto";
+    const x = document.createElement("button"); x.setAttribute("aria-label", "Forget"); x.textContent = "✕";
+    x.onclick = () => { memory.splice(i, 1); store.set("mem", memory); renderSheet(); };
+    li.append(s, x); ul.appendChild(li);
+  });
+}
+$("gear").onclick = () => { renderSheet(); $("sheet").classList.add("open"); };
+$("closeSheet").onclick = () => $("sheet").classList.remove("open");
+$("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.remove("open"); };
+
+// ---------- timer ----------
+let timerEnd = 0, timerLabel = "", timerInt = null;
+function startTimer(sec, label) {
+  timerEnd = Date.now() + sec * 1000; timerLabel = label || ""; $("timer").style.display = "block";
+  clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    const left = Math.max(0, Math.round((timerEnd - Date.now()) / 1000));
+    $("timer").textContent = (timerLabel ? timerLabel + " " : "") + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (left <= 0) { clearInterval(timerInt); $("timer").style.display = "none"; ding(); setMood("excited", 3000); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); }
+  }, 250);
+}
+function ding() {
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .25, .5].forEach(d => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.25, a.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + d + .22); o.connect(g).connect(a.destination); o.start(a.currentTime + d); o.stop(a.currentTime + d + .25); }); } catch {}
+}
+
+// ---------- No Limits 24/7 (GymMaster member portal API v4) ----------
+const GM = "https://nolimitshealthclubs.gymmasteronline.com/v4/m";
+const GM_CLUB = 2;
+let gym = store.get("gym", null);            // { token, memberid, expires, name } (never the password)
+if (gym && gym.expires && gym.expires * 1000 < Date.now()) { gym = null; store.set("gym", null); }
+const gymOn = () => !!(gym && gym.token);
+function gymOff() { gym = null; store.set("gym", null); if ($("sheet").classList.contains("open")) renderGym(); }
+async function gm(path, opts = {}) {
+  if (!gymOn()) throw new Error("The user hasn't connected their No Limits account in Pip's settings yet.");
+  let r;
+  try { r = await gmFetch(GM + path, { ...opts, headers: { "Content-Type": "application/json", "X-GM-AUTH": gym.token } }); }
+  catch { throw new Error("Couldn't reach the No Limits system right now."); }
+  if (r.status === 401) { gymOff(); throw new Error("The No Limits sign-in has expired. Ask the user to connect again in settings."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(gmErr(j) || "No Limits system error " + r.status);
+  return j;
+}
+async function gmFetch(url, opts) {   // GymMaster sometimes drops the cross-site header for a moment: retry once
+  try { return await fetch(url, opts); } catch { await new Promise(r => setTimeout(r, 1500)); return fetch(url, opts); }
+}
+const gmErr = j => typeof j.error === "string" ? j.error : (j.error && j.error.message) || "";
+const ymd = d => d.toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
+async function gymStats() {
+  const id = gym.memberid, from = ymd(new Date(Date.now() - 60 * 864e5));
+  const [st, visits] = await Promise.all([gm(`/member/${id}/visit/statistic`), gm(`/member/${id}/visit?start_date=${from}`)]);
+  const ok = (visits || []).filter(v => v.status === "Granted");
+  const last = ok[0] ? new Date(ok[0].occurred_iso) : null;
+  const daysAgo = n => ok.filter(v => Date.now() - new Date(v.occurred_iso) < n * 864e5).length;
+  const since = last ? Math.floor((new Date(ymd(new Date())) - new Date(ymd(last))) / 864e5) : null;
+  return { last_visit: last ? last.toLocaleString("en-AU", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "none in the last 60 days",
+    days_since_last_visit: since, visits_last_7_days: daysAgo(7), visits_last_30_days: daysAgo(30),
+    weekly_streak: st.current_streak, best_weekly_streak: st.best_streak, visited_this_week: st.visited_this_week,
+    days_visited_this_year: st.visit_this_year, lifetime_visits: st.total_visit };
+}
+const GYM_TOOLS = {
+  gym_my_stats: () => gymStats(),
+  async gym_membership() {
+    const list = await gm(`/member/${gym.memberid}/membership`);
+    return (list || []).map(m => ({ name: m.name, status: m.status, start: m.start_date, end: m.end_date || "open ended", next_payment_date: m.next_payment_date,
+      on_hold: m.on_hold, hold_ends: m.hold_end_date, visits_used: m.visits_used, visit_limit: m.visit_limit, ending_within_a_week: m.expire_soon }));
+  },
+  async gym_busy() {
+    const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Date().toLocaleString("en-US", { timeZone: "Australia/Melbourne", weekday: "short" }));
+    const hourNow = Number(new Date().toLocaleString("en-US", { timeZone: "Australia/Melbourne", hour: "numeric", hour12: false }));
+    const [hc, pop] = await Promise.all([gm(`/club/${GM_CLUB}/headcount?heatmap_widget=true`).catch(() => null), fetch(`${GM}/club/${GM_CLUB}/populartime?dow=${dow}`).then(r => r.ok ? r.json() : []).catch(() => [])]);
+    return { people_in_gym_now: hc ? hc.headcount : "unknown", usual_visits_per_hour_rest_of_today: (pop || []).filter(h => h.hour >= hourNow).map(h => ({ time: h.time, usual_visits: h.count })) };
+  },
+  async gym_leaderboard() {
+    const boards = await gm("/leaderboard");
+    const want = { days_visited_this_month: "days visited this month", days_visited_this_year: "days visited this year", total_visits: "lifetime visits" };
+    return (boards || []).filter(b => want[b.title]).map(b => {
+      const me = (b.entry_list || []).find(e => e.memberid === gym.memberid);
+      return { board: want[b.title], my_rank: me ? me.rank : "not ranked", my_count: me ? me.stat : 0, top_count: b.entry_list && b.entry_list.length ? Math.max(...b.entry_list.map(e => e.stat)) : 0 };
+    });
+  },
+};
+async function gymLogin(email, password) {
+  let r;
+  try { r = await gmFetch(GM + "/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, source: "site" }) }); }
+  catch { throw new Error("Couldn't reach No Limits. Try again in a minute."); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 404) throw new Error("The No Limits member connection isn't switched on yet.");
+  if (!r.ok || !j.token) { const m = gmErr(j); throw new Error(!m || /invalid email or password/i.test(m) ? "Email or password not right." : m[0].toUpperCase() + m.slice(1) + "."); }
+  gym = { token: j.token, memberid: j.memberid, expires: j.expires };
+  try { const me = await gm(`/member/${j.memberid}`); gym.name = me.preferred_name || me.first_name || ""; } catch {}
+  store.set("gym", gym);
+  if (gym.name && !memory.some(m => /^Name:/.test(m))) { memory.unshift("Name: " + gym.name); store.set("mem", memory); }
+}
+function renderGym() {
+  const box = $("gymBox"); box.innerHTML = "";
+  if (gymOn()) {
+    const p = document.createElement("div"); p.className = "row";
+    const s = document.createElement("span"); s.textContent = "Connected" + (gym.name ? " as " + gym.name : "");
+    const b = document.createElement("button"); b.textContent = "Disconnect";
+    b.onclick = () => { fetch(GM + "/logout", { method: "POST", headers: { "X-GM-AUTH": gym.token } }).catch(() => {}); gymOff(); };
+    p.append(s, b); box.appendChild(p); return;
+  }
+  box.innerHTML = '<form class="gymf"><span class="muted">Sign in with your No Limits member portal email and password so Pip can see your visits and membership.</span><input name="e" type="email" autocomplete="username" placeholder="Email" required><input name="p" type="password" autocomplete="current-password" placeholder="Password" required><button class="go" type="submit">Connect</button><div class="err"></div><button class="link" type="button">Forgot password?</button></form>';
+  const f = box.querySelector("form"), err = f.querySelector(".err");
+  f.onsubmit = async e => {
+    e.preventDefault(); err.textContent = ""; f.querySelector(".go").disabled = true;
+    try { await gymLogin(f.e.value.trim(), f.p.value); renderSheet(); setMood("excited", 2500); gymGreeting(); }
+    catch (x) { err.textContent = x.message; }
+    f.querySelector(".go").disabled = false;
+  };
+  f.querySelector(".link").onclick = async () => {
+    if (!f.e.value.trim()) { err.textContent = "Enter your email first."; return; }
+    try { await fetch(GM + "/password/request_reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: f.e.value.trim() }) }); err.textContent = "If that email is a member, a reset link is on its way."; }
+    catch { err.textContent = "Couldn't reach No Limits."; }
+  };
+}
+async function gymGreeting() {
+  if (!gymOn()) return false;
+  try {
+    const st = await gymStats(), n = gym.name ? gym.name : "you", d = st.days_since_last_visit;
+    let msg, mood = "happy";
+    if (d === 0) { msg = `Hi ${n}! You've trained today. Nice work.`; mood = "excited"; }
+    else if (d === null) { msg = `Hi ${n}! I haven't seen you at No Limits for a while. Even 20 minutes today would be a great restart.`; mood = "sad"; }
+    else if (d <= 2) msg = `Hi ${n}! What are we training today?`;
+    else if (d <= 6) { msg = `Hi ${n}! It's been ${d} days since your last session. Gym today?`; mood = "surprised"; }
+    else { msg = `${n}, I've missed you! It's been ${d} days. Even a short session counts.`; mood = "sad"; }
+    if (st.weekly_streak >= 3 && d <= 6) msg += ` You're on a ${st.weekly_streak}-week streak.`;
+    setMood(mood, 2500); await typeOut(msg); return true;
+  } catch { return false; }
+}
+
+// ---------- tools ----------
+async function where(place) {
+  if (place) {
+    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + lang + "&name=" + encodeURIComponent(place)).then(r => r.json());
+    const g = r.results && r.results[0]; if (!g) throw new Error("place not found");
+    return { lat: g.latitude, lon: g.longitude, name: g.name + (g.country ? ", " + g.country : "") };
+  }
+  const p = await new Promise((ok, bad) => navigator.geolocation.getCurrentPosition(ok, bad, { timeout: 8000, maximumAge: 600000 }));
+  return { lat: p.coords.latitude, lon: p.coords.longitude, name: "your location" };
+}
+const TOOLS = {
+  ...GYM_TOOLS,
+  get_time: () => ({ now: new Date().toLocaleString(navigator.language, { dateStyle: "full", timeStyle: "short" }), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  async get_weather({ place }) {
+    const w = await where(place);
+    const q = `https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=2`;
+    const d = await fetch(q).then(r => r.json());
+    return { place: w.name, now: d.current, units: d.current_units, today_and_tomorrow: d.daily, note: "weather_code is WMO code" };
+  },
+  remember({ fact }) { fact = String(fact).slice(0, 200); if (!memory.includes(fact)) { memory.push(fact); if (memory.length > 60) memory.shift(); store.set("mem", memory); } setMood("love", 2500); return { saved: true }; },
+  forget({ about }) { const a = String(about).toLowerCase(); const before = memory.length; memory = memory.filter(m => !m.toLowerCase().includes(a)); store.set("mem", memory); return { removed: before - memory.length }; },
+  set_timer({ seconds, label }) { startTimer(Math.max(1, Math.min(86400, Number(seconds) || 60)), label); return { started: true, seconds }; },
+  set_mood({ mood }) { setMood(mood); return { ok: true }; },
+};
+
+function instructions() {
+  return [
+    "You are Pip, a small, round, fluffy creature who lives in the user's phone and is their friendly personal assistant.",
+    "Personality: warm, playful, curious and kind, with a light sense of humour. Never sarcastic or mean.",
+    "Speak naturally and briefly: usually one to three short sentences, like a friend chatting. Go longer only if asked.",
+    "Always reply in the language the user is speaking. If they switch language, switch with them.",
+    "Use set_mood to show feelings at fitting moments (happy when greeted or thanked, excited for good news, sad for bad news, surprised, love when they're kind to you). Don't mention that you are calling it.",
+    "Use get_weather, get_time and set_timer when they help. Use remember when the user asks you to remember something or tells you a lasting fact about themselves; use forget when asked.",
+    "If you don't know something current, say so honestly rather than guessing.",
+    "User's device language: " + (navigator.language || "en") + ". Time zone: " + Intl.DateTimeFormat().resolvedOptions().timeZone + ". Local time now: " + new Date().toLocaleString() + ".",
+    gymOn() ? "The user is a member of No Limits 24/7 Health Clubs, a 24/7 gym in Maryborough, Victoria" + (gym.name ? ", and their name is " + gym.name : "") + ". You are also their gym buddy: use the gym_ tools to check their visits, streak, membership, how busy the gym is and leaderboard ranks. Encourage them warmly to keep training; celebrate streaks and milestones; if it's been a while, nudge kindly without guilt. Never give medical advice; for injuries or health concerns suggest a doctor or physio. For billing changes or cancellations, point them to the No Limits member portal or the gym." : "If the user asks about No Limits gym stats, tell them to connect their No Limits account in Pip's settings (the gear button).",
+    memory.length ? "Things you remember about the user:\n- " + memory.join("\n- ") : "You don't know anything about the user yet. If it comes up naturally, ask their name.",
+  ].join("\n");
+}
+
+// ---------- voice connection ----------
+let pc = null, dc = null, micStream = null, actx = null, idleTimer = null, maxTimer = null, muted = false;
+let micAn = null, outAn = null, levelLoop = null;
+
+function level(an) { if (!an) return 0; const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let s = 0; for (const v of a) { const x = (v - 128) / 128; s += x * x; } return Math.min(1, Math.sqrt(s / a.length) * 4); }
+
+function bumpIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => stop(), 90000); }
+
+async function start() {
+  if (pc) return;
+  lastInteract = performance.now();
+  setState("connecting");
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") await actx.resume();
+    try { micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch { setState("idle"); hint(t("nomic")); setMood("sad", 3000); return; }
+
+    const res = await fetch(FN, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voice: settings.voice, instructions: instructions() }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.key) { const msg = j.error === "no_key" ? t("nokey") : j.error === "cap" ? t("busy") : t("err"); throw Object.assign(new Error(msg), { shown: true, detail: j }); }
+
+    pc = new RTCPeerConnection();
+    pc.ontrack = e => {
+      const s = e.streams[0]; $("out").srcObject = s;
+      try { const src = actx.createMediaStreamSource(s); outAn = actx.createAnalyser(); outAn.fftSize = 512; src.connect(outAn); } catch {}
+    };
+    micStream.getTracks().forEach(tr => pc.addTrack(tr, micStream));
+    try { const src = actx.createMediaStreamSource(micStream); micAn = actx.createAnalyser(); micAn.fftSize = 512; src.connect(micAn); } catch {}
+    dc = pc.createDataChannel("oai-events");
+    dc.onmessage = e => onEvent(JSON.parse(e.data));
+    dc.onopen = () => {
+      send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: "(The user just tapped you to start talking. Greet them in one short, cheerful line" + (memory.length ? ", by name if you know it" : "") + ".)" }] } });
+      send({ type: "response.create" });
+    };
+    pc.onconnectionstatechange = () => { if (["failed", "disconnected", "closed"].includes(pc && pc.connectionState)) stop(); };
+
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    const ans = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { Authorization: "Bearer " + j.key, "Content-Type": "application/sdp" } });
+    if (!ans.ok) throw new Error("sdp " + ans.status);
+    await pc.setRemoteDescription({ type: "answer", sdp: await ans.text() });
+
+    setState("listening");
+    clearInterval(levelLoop);
+    levelLoop = setInterval(() => {
+      const m = muted ? 0 : level(micAn), o = level(outAn);
+      micLevel += (m - micLevel) * .4;
+      outLevel += ((state === "speaking" ? (o || fakeTalk()) : 0) - outLevel) * .5;
+    }, 33);
+    bumpIdle();
+    maxTimer = setTimeout(() => stop(), 20 * 60000);
+  } catch (e) {
+    console.warn("Pip connect failed", e, e.detail || "");
+    stop(true);
+    hint(e.shown ? e.message : t("err")); setMood("sad", 3000);
+  }
+}
+let ft = 0; function fakeTalk() { ft += .35; return Math.abs(Math.sin(ft) * Math.sin(ft * .37)) * .8; }
+
+function stop(keepHint) {
+  clearTimeout(idleTimer); clearTimeout(maxTimer); clearInterval(levelLoop);
+  try { dc && dc.close(); } catch {} try { pc && pc.close(); } catch {}
+  if (micStream) micStream.getTracks().forEach(tr => tr.stop());
+  pc = dc = micStream = micAn = outAn = null; micLevel = outLevel = 0; muted = false; $("muteWave").setAttribute("opacity", 0);
+  endPipCaption(); setState("idle"); if (keepHint === true) hint("");
+}
+function send(o) { if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); }
+
+const pendingCalls = new Set();
+async function onEvent(ev) {
+  switch (ev.type) {
+    case "input_audio_buffer.speech_started": bumpIdle(); endPipCaption(); setState("user"); break;
+    case "input_audio_buffer.speech_stopped": setState("thinking"); break;
+    case "conversation.item.input_audio_transcription.completed": if (ev.transcript && ev.transcript.trim()) caption(ev.transcript.trim(), "me"); break;
+    case "output_audio_buffer.started": case "response.output_audio.delta": if (state !== "user") setState("speaking"); bumpIdle(); break;
+    case "response.output_audio_transcript.delta": case "response.audio_transcript.delta": if (state !== "user" && state !== "speaking") setState("speaking"); caption(ev.delta, "pip"); break;
+    case "output_audio_buffer.stopped": case "output_audio_buffer.cleared": if (state === "speaking") setState("listening"); endPipCaption(); bumpIdle(); break;
+    case "response.done": {
+      const calls = (ev.response && ev.response.output || []).filter(o => o.type === "function_call" && !pendingCalls.has(o.call_id));
+      if (!calls.length) break;
+      setState("thinking");
+      for (const c of calls) {
+        pendingCalls.add(c.call_id);
+        let out; try { out = await TOOLS[c.name](JSON.parse(c.arguments || "{}")); } catch (err) { out = { error: String(err.message || err) }; }
+        send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: c.call_id, output: JSON.stringify(out) } });
+      }
+      send({ type: "response.create" });
+      break;
+    }
+    case "error": console.warn("Pip error", ev.error); break;
+  }
+}
+
+function toggle() { poke = 1; lastInteract = performance.now(); if (pc) { stop(); return; } if (!VOICE_ON) { setMood(["happy", "surprised", "love", "excited"][Math.floor(Math.random() * 4)], 1600); return; } if (pc) stop(); else start(); }
+$("stage").onclick = toggle;
+$("talk").onclick = toggle;
+$("muteBtn").onclick = () => {
+  if (!micStream) { poke = 1; setMood("surprised", 1200); return; }
+  muted = !muted; micStream.getAudioTracks().forEach(tr => tr.enabled = !muted);
+  $("muteWave").setAttribute("opacity", muted ? 1 : 0); $("muteBtn").setAttribute("aria-label", muted ? "Unmute microphone" : "Mute microphone");
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden && pc) stop(); });
+
+// ---------- text chat ----------
+let history = [], busy = false;
+$("msg").placeholder = t("type");
+async function typeOut(text) {
+  endPipCaption(); setState("speaking");
+  const words = text.split(/(\s+)/);
+  for (const w of words) { caption(w, "pip"); lastInteract = performance.now(); await new Promise(r => setTimeout(r, Math.min(90, 18 + w.length * 9))); }
+  endPipCaption(); setState("idle");
+}
+async function askPip(text) {
+  history.push({ role: "user", content: text });
+  history = history.slice(-24);
+  setState("thinking");
+  for (let round = 0; round < 4; round++) {
+    const res = await fetch(CHAT_FN, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "system", content: instructions() + "\nThis is a text chat: reply in plain text, no markdown, usually one to three short sentences." }, ...history] }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.message) {
+      console.warn("Pip chat failed", j);
+      history.pop();
+      throw new Error(j.error === "no_key" ? t("nokey") : j.error === "cap" ? t("busy") : t("err").split(".")[0] + ".");
+    }
+    const m = j.message;
+    history.push(m);
+    if (m.tool_calls && m.tool_calls.length) {
+      for (const c of m.tool_calls) {
+        let out; try { out = await TOOLS[c.function.name](JSON.parse(c.function.arguments || "{}")); } catch (err) { out = { error: String(err.message || err) }; }
+        history.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
+      }
+      continue;
+    }
+    return m.content || "";
+  }
+  return "";
+}
+$("voice").onclick = () => { poke = .6; if (pc) stop(); else start(); };
+$("chat").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("msg").value.trim();
+  if (!text) return;
+  if (pc) {   // in a voice chat: typed messages go into the same conversation and Pip answers out loud
+    $("msg").value = ""; caption(text, "me"); endPipCaption();
+    send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+    send({ type: "response.create" }); setState("thinking"); return;
+  }
+  if (busy) return;
+  busy = true; $("send").disabled = true; $("msg").value = "";
+  caption(text, "me"); poke = .6;
+  try { const reply = await askPip(text); if (reply) await typeOut(reply); else setState("idle"); }
+  catch (err) { setState("idle"); setMood("sad", 3000); caption(err.message, "pip"); endPipCaption(); }
+  busy = false; $("send").disabled = false;
+};
+if (!VOICE_ON) setTimeout(async () => { if (!(await gymGreeting())) { setMood("happy", 1800); typeOut(t("hello")); } }, 500);
+if (window.visualViewport) {
+  const fit = () => { $("app").style.height = visualViewport.height + "px"; $("app").style.top = visualViewport.offsetTop + "px"; };
+  visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
+}
+
+// ---------- updates: new releases load by themselves, including the Home Screen app ----------
+let swReg = null;
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => swReg = r).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && !busy && !pc) { reloaded = true; location.reload(); } });
+}
+async function checkUpdate() {
+  try {
+    if (swReg) swReg.update();
+    const v = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
+    if (v.version && v.version !== VERSION && !busy && !pc) {
+      let tried = null; try { tried = sessionStorage.getItem("pip.tried"); } catch {}
+      if (tried === v.version) return;            // reload at most once per new version
+      try { sessionStorage.setItem("pip.tried", v.version); } catch {}
+      location.reload();
+    }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+setInterval(checkUpdate, 10 * 60000);
+checkUpdate();
+</script>
+</body>
+</html>
