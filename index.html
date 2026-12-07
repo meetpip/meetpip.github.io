@@ -73,7 +73,12 @@ body.text #stage{width:min(68vw,36vh,320px);flex:none}
 body.text #hint{min-height:22px;font-size:15px;margin-top:2px}
 body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-end;overflow:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
 body.text #bar{display:none}
+body.text.workout-view #stage,body.text.workout-view #hint,body.text.workout-view #intro{display:none}
+body.text.workout-view #app{justify-content:flex-start;padding:0}
+body.text.workout-view #caps{position:absolute;top:calc(68px + env(safe-area-inset-top));bottom:calc(86px + env(safe-area-inset-bottom));left:12px;right:12px;width:auto;flex:initial;min-height:0;justify-content:flex-start;align-items:stretch;overflow-y:auto;overscroll-behavior:contain;padding:0 0 12px;-webkit-mask-image:none;mask-image:none}
 .cap.pip{pointer-events:auto;user-select:text;-webkit-user-select:text}
+.cap.pip.workout{width:min(100%,680px);max-width:680px;margin:0 auto;text-align:left;font-size:16px;line-height:1.5;padding:16px 18px;border:1px solid rgba(31,42,39,.10);border-radius:18px;background:rgba(255,255,255,.96);white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 6px 24px rgba(20,40,32,.10)}
+body.night .cap.pip.workout{background:rgba(32,40,54,.96);border-color:rgba(255,255,255,.12)}
 #gear{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px}
 #timer{position:absolute;top:calc(22px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:22px;font-variant-numeric:tabular-nums;padding:6px 16px;border-radius:20px;background:rgba(255,255,255,.75);display:none}
 body.night #timer{background:rgba(255,255,255,.12)}
@@ -368,11 +373,12 @@ function setState(s) {
 setState("idle");
 
 let capPip = null;
+let workoutReplyMode = false;
 function caption(text, who) {
   if (VOICE_ON && !settings.caps) return;
   const box = $("caps");
   if (who === "pip") {
-    if (!capPip) { capPip = document.createElement("div"); capPip.className = "cap pip"; capPip.dir = "auto"; box.appendChild(capPip); }
+    if (!capPip) { capPip = document.createElement("div"); capPip.className = "cap pip" + (workoutReplyMode ? " workout" : ""); capPip.dir = "auto"; box.appendChild(capPip); }
     capPip.textContent += text;
   } else {
     const d = document.createElement("div"); d.className = "cap me"; d.dir = "auto"; d.textContent = text; box.appendChild(d);
@@ -757,14 +763,32 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && pc)
 // ---------- text chat ----------
 let history = [], busy = false;
 $("msg").placeholder = t("type");
+function formatWorkoutReply(text) {
+  const isWorkout = /\b\d+\s*sets?\b/i.test(text) && /\breps?\b/i.test(text);
+  if (!isWorkout) return { text, workout: false };
+  const noteAt = text.search(/\b(?:Aim to leave|Cool down|Finish with|Remember to|Want me to)\b/i);
+  const core = noteAt >= 0 ? text.slice(0, noteAt).trim() : text.trim();
+  const notes = noteAt >= 0 ? text.slice(noteAt).trim() : "";
+  const itemRe = /(?:^|\s)(\d+)[.)]\s+([^—\n]+?)\s+—\s+([\s\S]*?)(?=(?:\s+\d+[.)]\s+[^—\n]+?\s+—\s+)|$)/g;
+  const items = [...core.matchAll(itemRe)];
+  if (items.length < 2) return { text: text.replace(/\s+(?=\d+[.)]\s+[A-Z][^—]{2,60}\s+—)/g, "\n\n"), workout: true };
+  const intro = core.slice(0, items[0].index).trim();
+  const exercises = items.map(m => m[1] + ". " + m[2].trim() + "\n" + m[3].trim());
+  return { text: [intro, "Your workout", ...exercises, notes].filter(Boolean).join("\n\n"), workout: true };
+}
 async function typeOut(text) {
-  // the model sometimes writes a tool call as text ("set_mood: happy"); act on it and hide it
   text = String(text).replace(/\bset_mood\s*[:(]\s*"?(happy|excited|sad|surprised|sleepy|love)"?\)?\s*/gi, (m, md) => { setMood(md.toLowerCase()); return ""; })
     .replace(/\b(get_time|get_weather|remember|forget|set_timer|gym_\w+|diary_\w+|weather_warnings|open_app)\s*[:(][^.!?\n]*\)?\s*/g, "").trim();
+  const formatted = formatWorkoutReply(text);
+  text = formatted.text;
+  workoutReplyMode = formatted.workout;
+  document.body.classList.toggle("workout-view", workoutReplyMode);
   endPipCaption(); setState("speaking");
   const words = text.split(/(\s+)/);
   for (const w of words) { caption(w, "pip"); lastInteract = performance.now(); await new Promise(r => setTimeout(r, Math.min(90, 18 + w.length * 9))); }
   endPipCaption(); setState("idle");
+  if (formatted.workout) $("caps").scrollTop = 0;
+  workoutReplyMode = false;
 }
 async function askPip(text) {
   history.push({ role: "user", content: text });
@@ -797,6 +821,7 @@ $("chat").onsubmit = async e => {
   e.preventDefault();
   const text = $("msg").value.trim();
   if (!text) return;
+  document.body.classList.remove("workout-view");
   const intro = $("intro"); if (intro) intro.hidden = true;
   const starter = $("starter"); if (starter) starter.remove();
   if (pc) {   // in a voice chat: typed messages go into the same conversation and Pip answers out loud
