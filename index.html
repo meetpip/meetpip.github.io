@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.7";
+window.PIP_VERSION = "2.8";
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
@@ -78,6 +78,12 @@ body.text.workout-view #app{justify-content:flex-start;align-items:stretch;paddi
 body.text.workout-view #stage{display:block;width:min(26vw,110px);height:auto;flex:none;align-self:center;margin:0 auto 8px;animation:pip-present .9s cubic-bezier(.22,.68,.1,1)}
 body.text.workout-view #caps{position:static;left:auto;right:auto;bottom:auto;flex:1 1 0%;height:0;width:100%;min-height:0;justify-content:flex-start;align-items:stretch;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;padding:0 0 12px;-webkit-mask-image:none;mask-image:none}
 .cap.pip{pointer-events:auto;user-select:text;-webkit-user-select:text}
+#returnWorkout{position:absolute;z-index:2;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);border:0;border-radius:999px;padding:11px 18px;background:#168464;color:#fff;font:inherit;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.14);cursor:pointer;animation:pop .2s ease-out}
+#returnWorkout[hidden]{display:none!important}
+#returnWorkout:active{transform:translateX(-50%) scale(.96)}
+body.night #returnWorkout{background:#36b78d;color:#10231c}
+body.text.workout-view #returnWorkout{display:none}
+body.text.has-workout:not(.workout-view) #caps{padding-bottom:calc(138px + env(safe-area-inset-bottom))}
 
 .workout-panel{flex:0 0 auto;width:min(100%,640px);margin:0 auto;padding:16px;border:1px solid rgba(31,42,39,.1);border-radius:20px;background:rgba(255,255,255,.97);color:#1f2a27;box-shadow:0 8px 28px rgba(20,40,32,.1);text-align:left;pointer-events:auto;animation:workout-handoff .95s cubic-bezier(.2,.75,.2,1) both}
 .workout-program{margin:0 0 4px;color:#467d6b;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
@@ -195,6 +201,7 @@ body.night #starter button{background:rgba(255,255,255,.12);color:var(--ink);bor
   <div id="hint" role="status" aria-live="polite"></div>
   <div id="intro">Your No Limits gym buddy. Ask about visits, workouts or anything else on your mind.</div>
   <div id="caps" aria-live="polite"></div>
+  <button id="returnWorkout" type="button" hidden>Back to workout</button>
   <div id="bar">
     <button id="capBtn" class="btn small" aria-label="Captions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg></button>
     <button id="talk" class="btn" aria-label="Talk"><svg id="icMic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg id="icStop" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
@@ -793,6 +800,19 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && pc)
 
 // ---------- text chat ----------
 let history = [], busy = false, pendingWorkout = null;
+let currentWorkout = store.get("lastWorkout", null);
+if (!currentWorkout || !Array.isArray(currentWorkout.exercises) || !currentWorkout.exercises.length) currentWorkout = null;
+function updateReturnWorkoutButton() {
+  const button = $("returnWorkout");
+  if (!button) return;
+  if (!currentWorkout) { button.hidden = true; document.body.classList.remove("has-workout"); return; }
+  const title = currentWorkout.workout || "your workout";
+  button.textContent = "Back to " + title;
+  button.setAttribute("aria-label", "Return to " + title + " workout");
+  button.hidden = false;
+  document.body.classList.add("has-workout");
+}
+updateReturnWorkoutButton();
 $("msg").placeholder = t("type");
 function workoutValue(value, unit) {
   if (value == null || String(value).trim() === "") return "—";
@@ -814,9 +834,14 @@ function addWorkoutNote(parent, title, value) {
   const copy = document.createElement("span"); copy.textContent = content;
   note.append(heading, copy); parent.appendChild(note);
 }
-function showWorkout(data) {
+function showWorkout(data, animate = true) {
+  currentWorkout = data;
+  store.set("lastWorkout", data);
+  updateReturnWorkoutButton();
   const box = $("caps"); box.replaceChildren(); capPip = null;
-  document.body.classList.add("workout-view", "handoff-active");
+  document.body.classList.add("workout-view");
+  if (animate) document.body.classList.add("handoff-active");
+  else document.body.classList.remove("handoff-active");
   const panel = document.createElement("section"); panel.className = "workout-panel"; panel.setAttribute("aria-label", "Selected workout");
   const program = document.createElement("p"); program.className = "workout-program"; program.textContent = data.program || "No Limits Training Diary";
   const title = document.createElement("h2"); title.className = "workout-title"; title.textContent = data.workout || "Your workout";
@@ -847,8 +872,9 @@ function showWorkout(data) {
   panel.appendChild(list);
   addWorkoutNote(panel, "Cool-down", data.cooldown);
   box.appendChild(panel); box.scrollTop = 0;
-  setTimeout(() => document.body.classList.remove("handoff-active"), 1100);
+  if (animate) setTimeout(() => document.body.classList.remove("handoff-active"), 1100);
 }
+$("returnWorkout").onclick = () => { if (currentWorkout) showWorkout(currentWorkout, false); };
 async function typeOut(text) {
   text = String(text).replace(/\bset_mood\s*[:(]\s*"?(happy|excited|sad|surprised|sleepy|love)"?\)?\s*/gi, (m, md) => { setMood(md.toLowerCase()); return ""; })
     .replace(/\b(get_time|get_weather|remember|forget|set_timer|gym_\w+|diary_\w+|weather_warnings|open_app)\s*[:(][^.!?\n]*\)?\s*/g, "").trim();
