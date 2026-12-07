@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.5";
+window.PIP_VERSION = "2.6";
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
@@ -73,11 +73,13 @@ body.text #stage{width:min(68vw,36vh,320px);flex:none}
 body.text #hint{min-height:22px;font-size:15px;margin-top:2px}
 body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-end;overflow:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
 body.text #bar{display:none}
-body.text.workout-view #stage,body.text.workout-view #hint,body.text.workout-view #intro{display:none}
-body.text.workout-view #app{justify-content:flex-start;padding:0}
-body.text.workout-view #caps{position:absolute;top:calc(68px + env(safe-area-inset-top));bottom:calc(86px + env(safe-area-inset-bottom));left:12px;right:12px;width:auto;flex:initial;min-height:0;justify-content:flex-start;align-items:stretch;overflow-y:auto;overscroll-behavior:contain;padding:0 0 12px;-webkit-mask-image:none;mask-image:none}
+body.text.workout-view #hint,body.text.workout-view #intro{display:none}
+body.text.workout-view #app{justify-content:flex-start;align-items:stretch;padding:calc(64px + env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom))}
+body.text.workout-view #stage{display:block;width:min(26vw,110px);height:auto;flex:none;align-self:center;margin:0 auto 8px;animation:pip-present .9s cubic-bezier(.22,.68,.1,1)}
+body.text.workout-view #caps{position:static;left:auto;right:auto;bottom:auto;flex:1;width:100%;min-height:0;justify-content:flex-start;align-items:stretch;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;padding:0 0 12px;-webkit-mask-image:none;mask-image:none}
 .cap.pip{pointer-events:auto;user-select:text;-webkit-user-select:text}
-.workout-panel{width:min(100%,640px);margin:0 auto;padding:16px;border:1px solid rgba(31,42,39,.1);border-radius:20px;background:rgba(255,255,255,.97);color:#1f2a27;box-shadow:0 8px 28px rgba(20,40,32,.1);text-align:left;pointer-events:auto}
+
+.workout-panel{width:min(100%,640px);margin:0 auto;padding:16px;border:1px solid rgba(31,42,39,.1);border-radius:20px;background:rgba(255,255,255,.97);color:#1f2a27;box-shadow:0 8px 28px rgba(20,40,32,.1);text-align:left;pointer-events:auto;animation:workout-handoff .95s cubic-bezier(.2,.75,.2,1) both}
 .workout-program{margin:0 0 4px;color:#467d6b;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .workout-title{margin:0;font-size:22px;line-height:1.25}
 .workout-intro{margin:7px 0 14px;color:#58655f;font-size:14px;line-height:1.4}
@@ -94,6 +96,9 @@ body.text.workout-view #caps{position:absolute;top:calc(68px + env(safe-area-ins
 .exercise-extra{margin:9px 0 0;color:#58655f;font-size:13px;line-height:1.4}
 .workout-note{margin-top:12px;padding:12px;border-radius:13px;background:#f2f6f4;color:#35443d;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .workout-note strong{display:block;margin-bottom:3px;color:#1f2a27;font-size:13px}
+@keyframes pip-present{0%{transform:translateY(12px) scale(.82)}45%{transform:translateY(-8px) scale(1.08)}100%{transform:translateY(0) scale(1)}}
+@keyframes workout-handoff{0%{transform:translateY(-72px) scale(.78) rotate(-2deg);opacity:0}52%{transform:translateY(8px) scale(1.025) rotate(1deg);opacity:1}78%{transform:translateY(-3px) scale(.995) rotate(0)}100%{transform:translateY(0) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){body.text.workout-view #stage,.workout-panel{animation-duration:.01ms!important}}
 body.night .workout-panel{background:#242c3b;color:#eef2f7;border-color:rgba(255,255,255,.12)}
 body.night .workout-intro,body.night .exercise-extra{color:#c2cbd5}
 body.night .workout-program{color:#8be0bd}
@@ -335,6 +340,7 @@ function frame(now) {
   let arm = Math.sin(tt * 1.8) * 4;
   if (mood === "excited" || mood === "happy") arm = -40 + Math.sin(tt * 10) * 20;
   if (state === "speaking") arm = Math.sin(tt * 3) * 10 - outLevel * 20;
+  if (document.body.classList.contains("handoff-active")) arm = -48 + Math.sin(tt * 9) * 10;
   el("armL").setAttribute("transform", `rotate(${arm} 72 168)`); el("armR").setAttribute("transform", `rotate(${-arm} 228 168)`);
 
   // eyes
@@ -807,11 +813,11 @@ function addWorkoutNote(parent, title, value) {
 }
 function showWorkout(data) {
   const box = $("caps"); box.replaceChildren(); capPip = null;
-  document.body.classList.add("workout-view");
+  document.body.classList.add("workout-view", "handoff-active");
   const panel = document.createElement("section"); panel.className = "workout-panel"; panel.setAttribute("aria-label", "Selected workout");
   const program = document.createElement("p"); program.className = "workout-program"; program.textContent = data.program || "No Limits Training Diary";
   const title = document.createElement("h2"); title.className = "workout-title"; title.textContent = data.workout || "Your workout";
-  const intro = document.createElement("p"); intro.className = "workout-intro"; intro.textContent = "Do these exercises in order. Sets, reps and rest are shown for each one.";
+  const intro = document.createElement("p"); intro.className = "workout-intro"; intro.textContent = "Pip picked this workout for you. Do these in order.";
   panel.append(program, title, intro);
   addWorkoutNote(panel, "Warm-up", data.warmup);
   const sectionTitle = document.createElement("h3"); sectionTitle.className = "workout-section-title"; sectionTitle.textContent = "Exercises";
@@ -838,6 +844,7 @@ function showWorkout(data) {
   panel.appendChild(list);
   addWorkoutNote(panel, "Cool-down", data.cooldown);
   box.appendChild(panel); box.scrollTop = 0;
+  setTimeout(() => document.body.classList.remove("handoff-active"), 1100);
 }
 async function typeOut(text) {
   text = String(text).replace(/\bset_mood\s*[:(]\s*"?(happy|excited|sad|surprised|sleepy|love)"?\)?\s*/gi, (m, md) => { setMood(md.toLowerCase()); return ""; })
