@@ -10,9 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.9.3";
+window.PIP_VERSION = "2.9.4";
 // Inside the No Limits Training Diary (?from=diary) Pip is text only for now: every voice control is hidden.
 window.PIP_NO_VOICE = /[?&]from=diary\b/.test(location.search);
+window.PIP_IN_DIARY = window.PIP_NO_VOICE;
 if (window.PIP_NO_VOICE) document.documentElement.classList.add("novoice");
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
@@ -236,6 +237,7 @@ body.night #starter button{background:rgba(255,255,255,.12);color:var(--ink);bor
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
 const VERSION = window.PIP_VERSION;
+const IN_DIARY = !!window.PIP_IN_DIARY;
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -327,7 +329,7 @@ const mouthPath = (w, smile, open) => {
 function frame(now) {
   const tt = now / 1000;
   if (mood && now > moodUntil) mood = null;
-  const asleep = state === "idle" && (isNight() || now - lastInteract > 120000);
+  const asleep = !IN_DIARY && state === "idle" && (isNight() || now - lastInteract > 120000);   // in the 24/7 gym's diary Pip never dozes off
   if (!mood && state === "idle" && now - lastInteract > 6000) lookTarget = { x: Math.sin(tt * .4) * .5, y: Math.sin(tt * .27) * .3 };
   look.x += (lookTarget.x - look.x) * .12; look.y += (lookTarget.y - look.y) * .12;
 
