@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.6";
+window.PIP_VERSION = "2.7";
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
