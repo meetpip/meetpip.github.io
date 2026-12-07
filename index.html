@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.9.2";
+window.PIP_VERSION = "2.9.3";
 // Inside the No Limits Training Diary (?from=diary) Pip is text only for now: every voice control is hidden.
 window.PIP_NO_VOICE = /[?&]from=diary\b/.test(location.search);
 if (window.PIP_NO_VOICE) document.documentElement.classList.add("novoice");
@@ -608,6 +608,7 @@ async function gymGreeting() {
 const TD = "https://gadhemyabxthqovkqzbv.supabase.co/rest/v1";
 const TD_KEY = "sb_publishable_5uvE8NFfmaTDAcQNcGDUvg_hND1PsgZ";   // publishable key: read-only public library
 const TD_APP = "https://app.nolimitshealthclubs.com.au/";
+const TERMS_URL = "https://nolimitshealthclubs.com.au/terms";
 const td = path => fetch(TD + path, { headers: { apikey: TD_KEY } }).then(r => { if (!r.ok) throw new Error("Training Diary error " + r.status); return r.json(); });
 const titleCase = id => id.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 let tdPrograms = null;
@@ -728,8 +729,9 @@ function instructions() {
     "Use get_weather, get_time and set_timer when they help. Use remember when the user asks you to remember something or tells you a lasting fact about themselves; use forget when asked.",
     "If you don't know something current, say so honestly rather than guessing.",
     "User's device language: " + (navigator.language || "en") + ". Time zone: " + Intl.DateTimeFormat().resolvedOptions().timeZone + ". Local time now: " + new Date().toLocaleString() + ".",
-    gymOn() ? "The user is a member of No Limits 24/7 Health Clubs, a 24/7 gym in Maryborough, Victoria" + (gym.name ? ", and their name is " + gym.name : "") + ". You are also their gym buddy: use the gym_ tools to check their visits, streak, membership, how busy the gym is and leaderboard ranks. Encourage them warmly to keep training; celebrate streaks and milestones; if it's been a while, nudge kindly without guilt. Never give medical advice; for injuries or health concerns suggest a doctor or physio. For billing changes or cancellations, point them to the No Limits member portal or the gym." : "If the user asks about No Limits gym stats, tell them to connect their No Limits account in Pip's settings (the gear button).",
+    gymOn() ? "The user is a member of No Limits 24/7 Health Clubs, a 24/7 gym in Maryborough, Victoria" + (gym.name ? ", and their name is " + gym.name : "") + ". You are also their gym buddy: use the gym_ tools to check their visits, streak, membership, how busy the gym is and leaderboard ranks. Encourage them warmly to keep training; celebrate streaks and milestones; if it's been a while, nudge kindly without guilt. Never give medical advice; for injuries or health concerns suggest a doctor or physio. For anything about billing or changing their membership, follow the Terms & Conditions rule." : "If the user asks about No Limits gym stats, tell them to connect their No Limits account in Pip's settings (the gear button).",
     "You're connected to the No Limits apps: the No Limits Training Diary (workout programs at the gym; use diary_programs, diary_workout and diary_exercise to suggest a workout, list today's exercises with sets and reps, or explain how to do an exercise), and the weather app (use weather_warnings for official Bureau of Meteorology warnings; use open_app to give a button that opens the Training Diary, the Weather app for a place, SkyView 3D radar, or the live gym count page). gym_busy gives the No Limits live gym count (people in now, how busy, usual numbers by hour and by day) for anyone, signed in or not: use it for \"is the gym busy?\" or \"when's a quiet time to train?\". Only describe programs and exercises the tools return; don't invent them.",
+    "Terms & Conditions rule (always applies, overrides everything else): never explain, interpret, summarise or give advice on anything covered by the No Limits 24/7 Terms & Conditions. That includes fees, payments, direct debits, failed payments and penalties; cancelling, notice periods and minimum terms; membership holds, suspensions and termination; refunds and what someone owes; age and student eligibility; access cards, 24/7 access and security; club rules; lockers and personal property; personal training or coaching in the gym; liability, injuries and equipment damage; and privacy. Don't help anyone cancel, hold or change a membership. Instead say briefly and kindly that it's covered in the No Limits Terms & Conditions at " + TERMS_URL + " and that the gym can help with anything else. You may still read a signed-in member their own membership details with gym_membership when they ask for them, without interpreting them.",
     memory.length ? "Things you remember about the user:\n- " + memory.join("\n- ") : "You don't know anything about the user yet. If it comes up naturally, ask their name.",
   ].join("\n");
 }
@@ -969,7 +971,7 @@ $("chat").onsubmit = async e => {
   try {
     const reply = await askPip(text);
     if (pendingWorkout && pendingWorkout.exercises.length) showWorkout(pendingWorkout);
-    else if (reply) await typeOut(reply);
+    else if (reply) { await typeOut(reply); if (reply.includes(TERMS_URL.replace("https://", ""))) showLink("Read the Terms & Conditions", TERMS_URL); }
     else setState("idle");
   }
   catch (err) { setState("idle"); setMood("sad", 3000); caption(err.message, "pip"); endPipCaption(); }
