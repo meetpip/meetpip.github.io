@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pip">
 <script>
 // Pip's updater. Kept apart from the main app so a broken release can still be replaced by the next one.
-window.PIP_VERSION = "2.8";
+window.PIP_VERSION = "2.9";
 (function () {
   var reg = null, reloading = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function busy() { try { return !!(window.pipBusy && window.pipBusy()); } catch (e) { return false; } }
@@ -71,7 +71,7 @@ body.night .btn{background:rgba(255,255,255,.12)}
 body.text #app{justify-content:flex-start;padding-top:calc(64px + env(safe-area-inset-top))}
 body.text #stage{width:min(68vw,36vh,320px);flex:none}
 body.text #hint{min-height:22px;font-size:15px;margin-top:2px}
-body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-end;overflow:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
+body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:none;mask-image:none}
 body.text #bar{display:none}
 body.text.workout-view #hint,body.text.workout-view #intro{display:none}
 body.text.workout-view #app{justify-content:flex-start;align-items:stretch;padding:calc(64px + env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom))}
@@ -422,6 +422,7 @@ function caption(text, who) {
     const d = document.createElement("div"); d.className = "cap me"; d.dir = "auto"; d.textContent = text; box.appendChild(d);
   }
   while (box.children.length > (VOICE_ON ? 3 : 8)) box.firstChild.remove();
+  requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 function endPipCaption() { const c = capPip; capPip = null; if (c && VOICE_ON) setTimeout(() => c.remove(), 9000); }
 
@@ -614,6 +615,39 @@ function findProgram(list, q) {
   return list.find(p => p.program_id === q.replace(/ /g, "-")) || list.find(p => p.program_id.replace(/-/g, " ").includes(q)) ||
     list.find(p => q.split(" ").every(w => p.program_id.includes(w)));
 }
+const WORKOUT_NAMES = {
+  "foundation-1": { "Workout A": "Full Body Strength — Session 1", "Workout B": "Full Body Strength — Session 2" },
+  "foundation-2": { "Full Body A": "Full Body Strength — Squat Focus", "Full Body B": "Full Body Strength — Hinge Focus", "Full Body C": "Full Body Strength — Single-Leg Focus" },
+  "foundation-fitness": { "Strength A + Bike": "Strength & Bike Intervals", "Strength B + Row": "Strength & Row Intervals", "Strength C + Sled": "Strength & Sled Work" },
+  "upper-lower-strength": { "Upper A": "Chest & Back Strength", "Lower A": "Squat & Leg Strength", "Upper B": "Shoulders, Back & Arms", "Lower B": "Hinge & Leg Strength" },
+  "upper-lower-hypertrophy": { "Upper 1": "Chest & Back", "Lower 1": "Quads & Hamstrings", "Upper 2": "Shoulders, Chest & Back", "Lower 2": "Glutes & Hamstrings" },
+  "powerbuilding": { "Bench + Upper": "Bench Press & Upper Body", "Squat + Lower": "Squat & Lower Body", "Press + Upper": "Overhead Press & Upper Body", "Deadlift + Lower": "Deadlift & Lower Body" },
+  "advanced-hypertrophy": { "Upper A": "Chest & Back Builder", "Lower A": "Quad-Focused Legs", "Upper B": "Shoulders & Arms", "Lower B": "Glutes & Hamstrings" },
+  "athletic-performance": { "Strength + Power": "Lower Body Strength & Power", "Upper Strength": "Upper Body Strength", "Lower Strength + Sled": "Deadlift & Sled Conditioning", "Upper Power + Conditioning": "Upper Body Power & Conditioning" },
+  "full-body-progression": { "Full Body A": "Full Body Strength — Squat Focus", "Full Body B": "Full Body Strength — Hinge Focus" },
+  "full-body-performance": { "Full Body A": "Full Body Strength — Squat Focus", "Full Body B": "Full Body Strength — Deadlift Focus" },
+  "full-body-strength-toning-phase-1": { "Lower Body A (Quads & Glutes)": "Quads & Glutes", "Upper Body & Core": "Upper Body & Core", "Lower Body B (Glutes & Hamstrings)": "Glutes & Hamstrings" },
+  "full-body-strength-toning-phase-2": { "Lower Body A (Quads & Glutes)": "Quads & Glutes", "Upper Body & Core": "Upper Body & Core", "Lower Body B (Glutes & Hamstrings)": "Glutes & Hamstrings" },
+  "full-body-strength-toning-phase-3": { "Lower Body A (Quads & Glutes)": "Quads & Glutes", "Upper Body & Core": "Upper Body & Core", "Lower Body B (Glutes & Hamstrings)": "Glutes & Hamstrings" },
+};
+function workoutDisplayName(program, rawName) {
+  const id = String(program || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const raw = String(rawName || "").trim();
+  if (WORKOUT_NAMES[id] && WORKOUT_NAMES[id][raw]) return WORKOUT_NAMES[id][raw];
+  const suffix = raw.match(/\s+([A-C]|[1-3])$/i);
+  const session = suffix ? (/[A-C]/i.test(suffix[1]) ? suffix[1].toUpperCase().charCodeAt(0) - 64 : suffix[1]) : null;
+  if (/^Upper\s/i.test(raw)) return "Upper Body" + (session ? " — Session " + session : "");
+  if (/^Lower\s/i.test(raw)) return "Lower Body" + (session ? " — Session " + session : "");
+  if (/^Full Body\s/i.test(raw)) return "Full Body" + (session ? " — Session " + session : "");
+  if (/^Workout\s/i.test(raw)) return "Workout" + (session ? " " + session : "");
+  return raw;
+}
+function normalizeWorkout(data) {
+  if (!data || !data.workout) return data;
+  const program = data.program_id || data.program || "";
+  data.workout = workoutDisplayName(program, data.workout);
+  return data;
+}
 // a link button inside Pip's chat
 function showLink(label, url) {
   const box = $("caps"), d = document.createElement("div"); d.className = "cap pip";
@@ -630,7 +664,7 @@ const APP_TOOLS = {
     if (!p) return { error: "No program called that. Programs: " + list.map(x => titleCase(x.program_id)).join(", ") };
     const ws = p.workouts || [];
     const w = ws.find(x => day && x.name.toLowerCase().includes(String(day).toLowerCase())) || ws[(Number(day) || 1) - 1] || ws[0];
-    return { program: titleCase(p.program_id), workout: w.name, other_days: ws.map(x => x.name), warmup: w.warmup, cooldown: w.cooldown,
+    return { program: titleCase(p.program_id), program_id: p.program_id, workout: workoutDisplayName(p.program_id, w.name), other_days: ws.map(x => workoutDisplayName(p.program_id, x.name)), warmup: w.warmup, cooldown: w.cooldown,
       exercises: (w.exercises || []).map(e => ({ name: e.name, sets: e.sets, reps: e.reps, rest: e.rest, effort: e.rir, equipment: e.equipment })) };
   },
   async diary_exercise({ name }) {
@@ -800,7 +834,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && pc)
 
 // ---------- text chat ----------
 let history = [], busy = false, pendingWorkout = null;
-let currentWorkout = store.get("lastWorkout", null);
+let currentWorkout = normalizeWorkout(store.get("lastWorkout", null));
 if (!currentWorkout || !Array.isArray(currentWorkout.exercises) || !currentWorkout.exercises.length) currentWorkout = null;
 function updateReturnWorkoutButton() {
   const button = $("returnWorkout");
