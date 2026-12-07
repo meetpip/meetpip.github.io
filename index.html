@@ -130,14 +130,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3>No Limits 24/7</h3><div id="gymBox"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.8</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.9</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.8";
+const VERSION = "1.9";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -305,7 +305,8 @@ requestAnimationFrame(frame);
 function hint(s) { $("hint").textContent = s || ""; }
 function setState(s) {
   state = s;
-  const live = !!pc || (VOICE_ON && s !== "idle");   // only a real voice call turns the mic button red
+  let inCall = false; try { inCall = !!pc; } catch {}   // pc is declared further down; at first load it isn't ready yet
+  const live = inCall || (VOICE_ON && s !== "idle");   // only a real voice call turns the mic button red
   $("talk").classList.toggle("live", live); $("talk").setAttribute("aria-label", live ? "End" : "Talk");
   $("icMic").style.display = live ? "none" : ""; $("icStop").style.display = live ? "" : "none";
   $("muteBtn").style.visibility = live ? "visible" : "hidden";
