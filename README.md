@@ -6,6 +6,6 @@ Live: https://meetpip.github.io/
 
 - `index.html`: the whole app (creature, chat, voice, tools)
 - `sw.js`, `manifest.json`, `version.json`, icons: install to Home Screen and auto-update
-- `supabase/`: source of the two Supabase edge functions (`pip-chat`, `pip-session`) in project `nkkhbtrrytctpfwjenrz`. The OpenAI key lives only in Supabase secrets.
+- `supabase/`: source of the two Supabase edge functions (`pip-chat`, `pip-session`) in project `ykhrfyodjlccxytkjfvm`. The OpenAI key lives only in Supabase secrets.
 
 To release: bump `VERSION` in index.html, `version.json` and the cache name in `sw.js`, then push to `main`.

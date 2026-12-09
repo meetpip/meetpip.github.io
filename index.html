@@ -235,10 +235,10 @@ body.night #starter button{background:rgba(255,255,255,.12);color:var(--ink);bor
 <audio id="out" autoplay playsinline></audio>
 
 <script>
-const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
+const FN = "https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/pip-session";
 const VERSION = window.PIP_VERSION;
 const IN_DIARY = !!window.PIP_IN_DIARY;
-const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
+const CHAT_FN = "https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
 const $ = id => document.getElementById(id);
@@ -542,7 +542,7 @@ const GYM_TOOLS = {
       on_hold: m.on_hold, hold_ends: m.hold_end_date, visits_used: m.visits_used, visit_limit: m.visit_limit, ending_within_a_week: m.expire_soon }));
   },
   async gym_busy() {   // the gym's live count (works without signing in)
-    const r = await fetch("https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-gymcount", { cache: "no-store" });
+    const r = await fetch("https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/pip-gymcount", { cache: "no-store" });
     const d = await r.json().catch(() => ({}));
     if (!d.ok) throw new Error("The live gym count can't be reached right now.");
     return d;
@@ -682,7 +682,7 @@ const APP_TOOLS = {
   },
   async weather_warnings({ state }) {
     const st = String(state || "vic").toLowerCase().slice(0, 3);
-    const r = await fetch("https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/weather-warnings?state=" + encodeURIComponent(st)).then(r => r.json());
+    const r = await fetch("https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/weather-warnings?state=" + encodeURIComponent(st)).then(r => r.json());
     return { state: st.toUpperCase(), source: "Bureau of Meteorology", warnings: (r.items || []).slice(0, 8).map(i => ({ title: i.title, issued: i.issued })) };
   },
   async open_app({ app, place }) {
